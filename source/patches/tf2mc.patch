@@ -1,0 +1,367 @@
+diff --git a/src/game/client/client_tf.vpc b/src/game/client/client_tf.vpc
+index 95a38ea..b36c565 100644
+--- a/src/game/client/client_tf.vpc
++++ b/src/game/client/client_tf.vpc
+@@ -15,6 +15,7 @@ $Include "$SRCDIR\game\client\client_base.vpc"
+ $include "$SRCDIR\game\shared\tf\tf_gcmessages_include.vpc"
+ $include "$SRCDIR\game\shared\tf\tf_proto_def_messages_include.vpc"
+ $Include "$SRCDIR\game\client\client_econ_base.vpc"
++$Include "$SRCDIR\game\client\tf2mc\tf2mc_client.vpc"	// TF2MC
+ $Include "$SRCDIR\vpc_scripts\source_saxxyawards.vpc" [!$SOURCESDK]
+ $Include "$SRCDIR\utils\itemtest_lib\itemtest_lib_support.vpc" [$WORKSHOP_IMPORT_ENABLE && !$SOURCESDK]
+ 
+diff --git a/src/game/server/server_tf.vpc b/src/game/server/server_tf.vpc
+index 427c93d..d2180f9 100644
+--- a/src/game/server/server_tf.vpc
++++ b/src/game/server/server_tf.vpc
+@@ -10,6 +10,7 @@ $Macro GAMENAME 	"mod_tf" [$SOURCESDK]
+ 
+ $Include "$SRCDIR\game\server\server_base.vpc"
+ $Include "$SRCDIR\game\server\server_econ_base.vpc"
++$Include "$SRCDIR\game\server\tf2mc\tf2mc_server.vpc"	// TF2MC
+ $include "$SRCDIR\game\shared\tf\tf_gcmessages_include.vpc"
+ $include "$SRCDIR\game\shared\tf\tf_proto_def_messages_include.vpc"
+ $Include "$SRCDIR\game\server\nav_mesh.vpc"
+diff --git a/src/game/server/tf/tf_obj_sentrygun.cpp b/src/game/server/tf/tf_obj_sentrygun.cpp
+index aa261cb..89a20a0 100644
+--- a/src/game/server/tf/tf_obj_sentrygun.cpp
++++ b/src/game/server/tf/tf_obj_sentrygun.cpp
+@@ -25,6 +25,7 @@
+ #include "tf_weapon_knife.h"
+ #include "tf_logic_robot_destruction.h"
+ #include "tf_target_dummy.h"
++#include "tf2mc/mc_server.h"	// TF2MC
+ 
+ // memdbgon must be the last include file in a .cpp file!!!
+ #include "tier0/memdbgon.h"
+@@ -995,6 +996,10 @@ bool CObjectSentrygun::FindTarget()
+ 			}
+ 		}
+ 
++		// TF2MC: hostile Minecraft mobs
++		if ( pTargetCurrent == NULL )
++			pTargetCurrent = MC_SentryFindMob( this, vecSentryOrigin, m_flSentryRange );
++
+ 		if ( ( pTargetCurrent == NULL ) && !bTruceActive )
+ 		{
+ 			// target objects
+diff --git a/src/game/server/tf/tf_player.cpp b/src/game/server/tf/tf_player.cpp
+index d90e04d..b2ce418 100644
+--- a/src/game/server/tf/tf_player.cpp
++++ b/src/game/server/tf/tf_player.cpp
+@@ -136,6 +136,8 @@
+ #include "haptics/haptic_utils.h"
+ 
+ #include "gc_clientsystem.h"
++#include "tf2mc/mc_bridge.h"		// TF2MC
++#include "tf2mc/mc_server.h"		// TF2MC
+ 
+ // memdbgon must be the last include file in a .cpp file!!!
+ #include "tier0/memdbgon.h"
+@@ -2679,6 +2681,8 @@ void CTFPlayer::PostThink()
+ {
+ 	BaseClass::PostThink();
+ 
++	MC_PlayerPostThink( this );	// TF2MC: Minecraft-mode digging / placing / melee
++
+ 	QAngle angles = GetLocalAngles();
+ 	angles[PITCH] = 0;
+ 	SetLocalAngles( angles );
+@@ -4233,6 +4237,13 @@ void CTFPlayer::GiveDefaultItems()
+ 		RemoveAllWeapons();
+ 		return;
+ 	}
++
++	// TF2MC: the Minecraft-mode player uses Minecraft items (bridged), not TF2 weapons
++	if ( IsPlayerClass( TF_CLASS_CIVILIAN ) )
++	{
++		RemoveAllWeapons();
++		return;
++	}
+ 	
+ 	// Give weapons.
+ 	ManageRegularWeapons( pData );
+@@ -6854,7 +6865,7 @@ void CTFPlayer::HandleCommand_JoinClass( const char *pClassName, bool bAllowSpaw
+ 			}
+ 		}
+ 		 
+-		bool bCivilianOkay = false;
++		bool bCivilianOkay = MC_AllowCivilian() && ( i == TF_CLASS_CIVILIAN );	// TF2MC: Civilian = Minecraft mode
+ 
+ 		if ( !bCivilianOkay && ( i >= TF_LAST_NORMAL_CLASS ) )
+ 		{
+diff --git a/src/game/shared/baseplayer_shared.cpp b/src/game/shared/baseplayer_shared.cpp
+index abbd319..fa767bf 100644
+--- a/src/game/shared/baseplayer_shared.cpp
++++ b/src/game/shared/baseplayer_shared.cpp
+@@ -665,6 +665,10 @@ void CBasePlayer::UpdateStepSound( surfacedata_t *psurface, const Vector &vecOri
+ //			fvol - 
+ //			force - force sound to play
+ //-----------------------------------------------------------------------------
++// TF2MC: set by tf2mc/mc_bridge.cpp; plays Minecraft block step sounds
++typedef bool ( *MC_PlayStepSoundFn )( CBasePlayer *pPlayer, const Vector &vecOrigin, float fvol );	// TF2MC
++MC_PlayStepSoundFn g_pfnMCPlayStepSound = NULL;	// TF2MC
++
+ void CBasePlayer::PlayStepSound( Vector &vecOrigin, surfacedata_t *psurface, float fvol, bool force )
+ {
+ 	if ( gpGlobals->maxClients > 1 && !sv_footsteps.GetFloat() )
+@@ -676,6 +680,9 @@ void CBasePlayer::PlayStepSound( Vector &vecOrigin, surfacedata_t *psurface, flo
+ 		return;
+ #endif
+ 
++	if ( g_pfnMCPlayStepSound && g_pfnMCPlayStepSound( this, vecOrigin, fvol ) )	// TF2MC: Minecraft block step sound
++		return;
++
+ 	if ( !psurface )
+ 		return;
+ 
+diff --git a/src/game/shared/tf/tf_flame.cpp b/src/game/shared/tf/tf_flame.cpp
+index 7e9ceed..cb4567e 100644
+--- a/src/game/shared/tf/tf_flame.cpp
++++ b/src/game/shared/tf/tf_flame.cpp
+@@ -601,7 +601,7 @@ bool CFlameEntityEnum::EnumEntity( IHandleEntity *pHandleEntity )
+ 		// only add enemy robots
+ 		m_Targets.AddToTail( pEnt );
+ 	}
+-	else if ( FClassnameIs( pEnt, "func_breakable" ) || FClassnameIs( pEnt, "tf_pumpkin_bomb" ) || FClassnameIs( pEnt, "tf_merasmus_trick_or_treat_prop" ) || FClassnameIs( pEnt, "tf_generic_bomb" ) )
++	else if ( FClassnameIs( pEnt, "mc_mob" ) /* TF2MC */ || FClassnameIs( pEnt, "func_breakable" ) || FClassnameIs( pEnt, "tf_pumpkin_bomb" ) || FClassnameIs( pEnt, "tf_merasmus_trick_or_treat_prop" ) || FClassnameIs( pEnt, "tf_generic_bomb" ) )
+ 	{
+ 		m_Targets.AddToTail( pEnt );
+ 	}
+@@ -638,7 +638,7 @@ bool CTFFlameManager::IsValidBurnTarget( CBaseEntity *pEntity ) const
+ 		// only add enemy robots
+ 		return true;
+ 	}
+-	else if ( FClassnameIs( pEntity, "func_breakable" ) || FClassnameIs( pEntity, "tf_pumpkin_bomb" ) || FClassnameIs( pEntity, "tf_merasmus_trick_or_treat_prop" ) || FClassnameIs( pEntity, "tf_generic_bomb" ) )
++	else if ( FClassnameIs( pEntity, "mc_mob" ) /* TF2MC */ || FClassnameIs( pEntity, "func_breakable" ) || FClassnameIs( pEntity, "tf_pumpkin_bomb" ) || FClassnameIs( pEntity, "tf_merasmus_trick_or_treat_prop" ) || FClassnameIs( pEntity, "tf_generic_bomb" ) )
+ 	{
+ 		return true;
+ 	}
+diff --git a/src/game/shared/tf/tf_gamemovement.cpp b/src/game/shared/tf/tf_gamemovement.cpp
+index 4766016..dbf2abd 100644
+--- a/src/game/shared/tf/tf_gamemovement.cpp
++++ b/src/game/shared/tf/tf_gamemovement.cpp
+@@ -22,6 +22,7 @@
+ #include "tf_weapon_buff_item.h"
+ #include "halloween/tf_weapon_spellbook.h"
+ #include "tf_logic_player_destruction.h"
++#include "tf2mc/mc_bridge.h"	// TF2MC
+ 
+ #ifdef CLIENT_DLL
+ 	#include "c_tf_player.h"
+@@ -1314,6 +1315,15 @@ bool CTFGameMovement::CheckJumpButton()
+ 	
+ 	float flMul = ( 289.0f * flJumpMod ) * flGroundFactor;
+ 
++	// TF2MC: Minecraft-mode players jump like Steve; TF classes optionally get enough lift for one block
++	if ( MC_IsActive() )
++	{
++		if ( m_pTFPlayer->IsPlayerClass( TF_CLASS_CIVILIAN ) )
++			flMul = MC_SteveJumpSpeed() * flGroundFactor;
++		else
++			flMul = MC_ClassJumpSpeed( 289.0f * flJumpMod ) * flGroundFactor;
++	}
++
+ 	// Save the current z velocity.
+ 	float flStartZ = mv->m_vecVelocity[2];
+ 
+@@ -1464,7 +1474,7 @@ bool CTFGameMovement::CheckWater( void )
+ 	int wt = CONTENTS_EMPTY;
+ 
+ 	// Check to see if our feet are underwater.
+-	int nContents = GetPointContentsCached( vecPoint, 0 );	
++	int nContents = MC_PointContents( vecPoint, GetPointContentsCached( vecPoint, 0 ) ) /* TF2MC: Minecraft water */;	
+ 	if ( nContents & MASK_WATER )
+ 	{
+ 		// Clear our jump flag, because we have landed in water.
+@@ -1478,7 +1488,7 @@ bool CTFGameMovement::CheckWater( void )
+ 
+ 		// Now check eyes
+ 		vecPoint.z = mv->GetAbsOrigin().z + player->GetViewOffset()[2];
+-		nContents = GetPointContentsCached( vecPoint, 1 );
++		nContents = MC_PointContents( vecPoint, GetPointContentsCached( vecPoint, 1 ) ) /* TF2MC: Minecraft water */;
+ 		if ( nContents & MASK_WATER )
+ 		{
+ 			// In over our eyes
+@@ -1490,7 +1500,7 @@ bool CTFGameMovement::CheckWater( void )
+ 		{
+ 			// Now check a point that is at the player hull midpoint (waist) and see if that is underwater.
+ 			vecPoint.z = flWaistZ;
+-			nContents = GetPointContentsCached( vecPoint, 2 );
++			nContents = MC_PointContents( vecPoint, GetPointContentsCached( vecPoint, 2 ) ) /* TF2MC: Minecraft water */;
+ 			if ( nContents & MASK_WATER )
+ 			{
+ 				// Set the water level at our waist.
+@@ -2300,6 +2310,7 @@ CBaseHandle CTFGameMovement::TestPlayerPosition( const Vector& pos, int collisio
+ 	
+ 	CTraceFilterObject traceFilter( mv->m_nPlayerHandle.Get(), collisionGroup );
+ 	enginetrace->TraceRay( ray, PlayerSolidMask(), &traceFilter, &pm );
++	MC_ClipTrace( ray, PlayerSolidMask(), &traceFilter, &pm );	// TF2MC
+ 
+ 	if ( (pm.contents & PlayerSolidMask()) && pm.m_pEnt )
+ 	{
+@@ -2325,6 +2336,7 @@ void CTFGameMovement::TracePlayerBBox( const Vector& start, const Vector& end, u
+ 	CTraceFilterObject traceFilter( mv->m_nPlayerHandle.Get(), collisionGroup );
+ 
+ 	enginetrace->TraceRay( ray, fMask, &traceFilter, &pm );
++	MC_ClipTrace( ray, fMask, &traceFilter, &pm );	// TF2MC
+ }
+ 
+ //-----------------------------------------------------------------------------
+@@ -2621,6 +2633,8 @@ void CTFGameMovement::FullWalkMoveUnderwater()
+ //-----------------------------------------------------------------------------
+ void CTFGameMovement::FullWalkMove()
+ {
++	MC_ClimbMove( player, mv, GetPlayerMins(), GetPlayerMaxs() );	// TF2MC: ladders, vines, scaffolding
++
+ 	if ( !InWater() ) 
+ 	{
+ 		if ( m_pTFPlayer->m_Shared.InCond( TF_COND_PARACHUTE_ACTIVE ) && mv->m_vecVelocity[2] < 0 )
+diff --git a/src/game/shared/tf/tf_gamerules.cpp b/src/game/shared/tf/tf_gamerules.cpp
+index 78f2894..4d2f2b0 100644
+--- a/src/game/shared/tf/tf_gamerules.cpp
++++ b/src/game/shared/tf/tf_gamerules.cpp
+@@ -76,6 +76,9 @@
+ 	#include "econ_gcmessages.h"
+ 	#include "vgui/ILocalize.h"
+ 	#include "tier3/tier3.h"
++#ifdef GAME_DLL
++#include "tf2mc/mc_server.h"	// TF2MC
++#endif
+ 	#include "tf_ammo_pack.h"
+ 	#include "tf_gcmessages.h"
+ 	#include "vote_controller.h"
+@@ -1398,8 +1401,11 @@ Vector g_TFClassViewVectors[11] =
+ 	Vector( 0, 0, 65 ),		// TF_CLASS_CIVILIAN,		// TF_LAST_NORMAL_CLASS
+ };
+ 
++const CViewVectors *MC_GetViewVectors();	// TF2MC (tf2mc/mc_bridge.cpp)
+ const CViewVectors *CTFGameRules::GetViewVectors() const
+ {
++	if ( const CViewVectors *pMC = MC_GetViewVectors() )	// TF2MC: Minecraft-width hull
++		return pMC;
+ 	return &g_TFViewVectors;
+ }
+ 
+@@ -4694,6 +4700,9 @@ void CTFGameRules::SetHUDType( int nHudType )
+ //-----------------------------------------------------------------------------
+ bool CTFGameRules::RoundCleanupShouldIgnore( CBaseEntity *pEnt )
+ {
++	if ( FClassnameIs( pEnt, "mc_world" ) || FClassnameIs( pEnt, "mc_mob" ) )	// TF2MC: keep the Minecraft world across round restarts
++		return true;
++
+ 	if ( FindInList( s_PreserveEnts, pEnt->GetClassname() ) )
+ 		return true;
+ 
+@@ -5703,6 +5712,8 @@ public:
+ //-----------------------------------------------------------------------------
+ void CTFGameRules::RadiusDamage( CTFRadiusDamageInfo &info )
+ {
++	MC_OnRadiusDamage( info.vecSrc, info.flRadius, info.dmgInfo ? info.dmgInfo->GetAttacker() : NULL );	// TF2MC
++
+ 	float flRadSqr = (info.flRadius * info.flRadius);
+ 
+ 	int iDamageEnemies = 0;
+diff --git a/src/game/shared/util_shared.cpp b/src/game/shared/util_shared.cpp
+index c3cca29..221ee6c 100644
+--- a/src/game/shared/util_shared.cpp
++++ b/src/game/shared/util_shared.cpp
+@@ -625,6 +625,16 @@ private:
+ //-----------------------------------------------------------------------------
+ // Sweeps a particular entity through the world 
+ //-----------------------------------------------------------------------------
++// TF2MC: set by tf2mc/mc_bridge.cpp when the Minecraft bridge is compiled in
++MC_ClipTraceFn g_pfnMCClipTrace = NULL;	// TF2MC
++void MC_ClipEntityTrace( ICollideable *pCollision, const Vector &vecAbsStart, const Vector &vecAbsEnd, unsigned int mask, ITraceFilter *pFilter, trace_t *ptr )	// TF2MC
++{
++	if ( !g_pfnMCClipTrace || !pCollision ) return;
++	Ray_t ray;
++	ray.Init( vecAbsStart, vecAbsEnd, pCollision->OBBMins(), pCollision->OBBMaxs() );
++	g_pfnMCClipTrace( ray, mask, pFilter, ptr );
++}
++
+ void UTIL_TraceEntity( CBaseEntity *pEntity, const Vector &vecAbsStart, const Vector &vecAbsEnd, unsigned int mask, trace_t *ptr )
+ {
+ 	ICollideable *pCollision = pEntity->GetCollideable();
+@@ -639,6 +649,7 @@ void UTIL_TraceEntity( CBaseEntity *pEntity, const Vector &vecAbsStart, const Ve
+ 	UTIL_Portal_TraceEntity( pEntity, vecAbsStart, vecAbsEnd, mask, &traceFilter, ptr );
+ #else
+ 	enginetrace->SweepCollideable( pCollision, vecAbsStart, vecAbsEnd, pCollision->GetCollisionAngles(), mask, &traceFilter, ptr );
++	MC_ClipEntityTrace( pCollision, vecAbsStart, vecAbsEnd, mask, &traceFilter, ptr );	// TF2MC
+ #endif
+ }
+ 
+@@ -658,6 +669,7 @@ void UTIL_TraceEntity( CBaseEntity *pEntity, const Vector &vecAbsStart, const Ve
+  	UTIL_Portal_TraceEntity( pEntity, vecAbsStart, vecAbsEnd, mask, &traceFilter, ptr );
+ #else
+ 	enginetrace->SweepCollideable( pCollision, vecAbsStart, vecAbsEnd, pCollision->GetCollisionAngles(), mask, &traceFilter, ptr );
++	MC_ClipEntityTrace( pCollision, vecAbsStart, vecAbsEnd, mask, &traceFilter, ptr );	// TF2MC
+ #endif
+ }
+ 
+@@ -675,6 +687,7 @@ void UTIL_TraceEntity( CBaseEntity *pEntity, const Vector &vecAbsStart, const Ve
+ 	UTIL_Portal_TraceEntity( pEntity, vecAbsStart, vecAbsEnd, mask, pFilter, ptr );
+ #else
+ 	enginetrace->SweepCollideable( pCollision, vecAbsStart, vecAbsEnd, pCollision->GetCollisionAngles(), mask, pFilter, ptr );
++	MC_ClipEntityTrace( pCollision, vecAbsStart, vecAbsEnd, mask, pFilter, ptr );	// TF2MC
+ #endif
+ }
+ 
+diff --git a/src/game/shared/util_shared.h b/src/game/shared/util_shared.h
+index 15dcfa1..9492007 100644
+--- a/src/game/shared/util_shared.h
++++ b/src/game/shared/util_shared.h
+@@ -246,6 +246,13 @@ void DebugDrawLine( const Vector& vecAbsStart, const Vector& vecAbsEnd, int r, i
+ 
+ extern ConVar r_visualizetraces;
+ 
++// TF2MC: merge the Minecraft voxel world into a finished trace. Function pointers (set by tf2mc/mc_bridge.cpp)
++// so projects without TF2MC (hl2mp etc.) still link: there they stay NULL and the hooks do nothing.
++typedef void ( *MC_ClipTraceFn )( const Ray_t &ray, unsigned int mask, ITraceFilter *pFilter, trace_t *ptr );	// TF2MC
++extern MC_ClipTraceFn g_pfnMCClipTrace;	// TF2MC
++inline void MC_ClipTrace( const Ray_t &ray, unsigned int mask, ITraceFilter *pFilter, trace_t *ptr ) { if ( g_pfnMCClipTrace ) g_pfnMCClipTrace( ray, mask, pFilter, ptr ); }	// TF2MC
++void MC_ClipEntityTrace( ICollideable *pCollision, const Vector &vecAbsStart, const Vector &vecAbsEnd, unsigned int mask, ITraceFilter *pFilter, trace_t *ptr );	// TF2MC
++
+ inline void UTIL_TraceLine( const Vector& vecAbsStart, const Vector& vecAbsEnd, unsigned int mask, 
+ 					 const IHandleEntity *ignore, int collisionGroup, trace_t *ptr )
+ {
+@@ -254,6 +261,7 @@ inline void UTIL_TraceLine( const Vector& vecAbsStart, const Vector& vecAbsEnd,
+ 	CTraceFilterSimple traceFilter( ignore, collisionGroup );
+ 
+ 	enginetrace->TraceRay( ray, mask, &traceFilter, ptr );
++	MC_ClipTrace( ray, mask, &traceFilter, ptr );	// TF2MC
+ 
+ 	if( r_visualizetraces.GetBool() )
+ 	{
+@@ -268,6 +276,7 @@ inline void UTIL_TraceLine( const Vector& vecAbsStart, const Vector& vecAbsEnd,
+ 	ray.Init( vecAbsStart, vecAbsEnd );
+ 
+ 	enginetrace->TraceRay( ray, mask, pFilter, ptr );
++	MC_ClipTrace( ray, mask, pFilter, ptr );	// TF2MC
+ 
+ 	if( r_visualizetraces.GetBool() )
+ 	{
+@@ -284,6 +293,7 @@ inline void UTIL_TraceHull( const Vector &vecAbsStart, const Vector &vecAbsEnd,
+ 	CTraceFilterSimple traceFilter( ignore, collisionGroup );
+ 
+ 	enginetrace->TraceRay( ray, mask, &traceFilter, ptr );
++	MC_ClipTrace( ray, mask, &traceFilter, ptr );	// TF2MC
+ 
+ 	if( r_visualizetraces.GetBool() )
+ 	{
+@@ -298,6 +308,7 @@ inline void UTIL_TraceHull( const Vector &vecAbsStart, const Vector &vecAbsEnd,
+ 	ray.Init( vecAbsStart, vecAbsEnd, hullMin, hullMax );
+ 
+ 	enginetrace->TraceRay( ray, mask, pFilter, ptr );
++	MC_ClipTrace( ray, mask, pFilter, ptr );	// TF2MC
+ 
+ 	if( r_visualizetraces.GetBool() )
+ 	{
+@@ -311,6 +322,7 @@ inline void UTIL_TraceRay( const Ray_t &ray, unsigned int mask,
+ 	CTraceFilterSimple traceFilter( ignore, collisionGroup, pExtraShouldHitCheckFn );
+ 
+ 	enginetrace->TraceRay( ray, mask, &traceFilter, ptr );
++	MC_ClipTrace( ray, mask, &traceFilter, ptr );	// TF2MC
+ 	
+ 	if( r_visualizetraces.GetBool() )
+ 	{

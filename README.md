@@ -1,6 +1,6 @@
-# TF2MC — Team Fortress 2 × Minecraft 26.3
+# TF2MC — Team Fortress 2 × Minecraft 26.4.1
 
-A Source SDK 2013 (TF2) mod and a Minecraft 26.3 Fabric mod that run together as one game:
+A Source SDK 2013 (TF2) mod and a Minecraft 26.4.1 Fabric mod that run together as one game:
 
 - **Minecraft runs headless** (dedicated server, `--nogui`) and stays authoritative for the world: terrain,
   block breaking/placing, mobs and AI, items, inventories, crafting, light, day/night, dimensions.
@@ -21,7 +21,7 @@ A Source SDK 2013 (TF2) mod and a Minecraft 26.3 Fabric mod that run together as
     use their exact Minecraft layouts.
 
 ```
- ┌──────────────── Minecraft 26.3 dedicated server (headless) ───────────────┐
+ ┌──────────────── Minecraft 26.4.1 dedicated server (headless) ───────────────┐
  │  tf2bridge (Fabric)                                                       │
  │   BridgeServer :25599 ─ WorldStreamer (block states + real shapes, light) │
  │                       ─ EntityStreamer (spawn/update/remove)              │
@@ -49,7 +49,7 @@ A Source SDK 2013 (TF2) mod and a Minecraft 26.3 Fabric mod that run together as
 | `source/src/game/server/tf2mc/` | Floating origin and border; player mirroring and party dimension travel; spawns; damage in both directions; Minecraft-mode input; sentries; explosions; chat; inventory commands |
 | `source/src/game/client/tf2mc/` | Renderer (sky and block-light passes, origin translation), overlays, client physics, HUD, inventory screen, item icons |
 | `source/patches/tf2mc.patch` | 18 small hooks in TF2 code plus VPC includes. `scripts/apply_tf2_hooks.py` inserts the same hooks if the SDK has moved on |
-| `minecraft/` | Fabric mod `tf2bridge` for Minecraft 26.3 (Loom 1.17, Loader 0.19.5, Java 25, no Fabric API needed) |
+| `minecraft/` | Fabric mod `tf2bridge` for Minecraft 26.4.1 (Loom 1.20, Loader 0.20.1, Java 25, no Fabric API needed) |
 | `game/mod_tf/` | Mod content: Minecraft-mode class file, materials, configs/binds, `maps/src/mc_world.vmf` |
 | `tools/mc_assets.py` | Builds the block atlas, block definitions and item-icon atlas from **your own** Minecraft client jar |
 | `tests/` | Core unit tests, a Java↔C++ end-to-end protocol test, software-rendered mesher previews |
@@ -64,7 +64,7 @@ cd minecraft
 gradle wrapper --gradle-version 9.6.0     # once
 ./gradlew build                           # -> build/libs/tf2bridge-0.1.0.jar
 ```
-1. Install a Fabric 26.3 server (Fabric installer → *Server*, Loader 0.19.5) in e.g. `~/mc-tf2`.
+1. Install a Fabric 26.4.1 server (Fabric installer → *Server*, Loader 0.20.1) in e.g. `~/mc-tf2`.
 2. Put the jar in `mods/`, accept the EULA, and start the server once.
 3. Settings are written to `config/tf2bridge.properties`: `port`, `bind-host`, `chunk-radius`,
    `entity-radius`, `mc-to-tf-damage`, `tf-explosions-break-blocks` and `secret`.
@@ -81,7 +81,7 @@ the world comes from Minecraft.
 ### 3. Textures, models, mobs and sounds (recommended)
 ```sh
 pip install pillow soundfile numpy        # or have ffmpeg on the PATH instead of soundfile/numpy
-python3 tools/mc_assets.py ~/.minecraft/versions/26.3/26.3.jar ~/source-sdk-2013/game/mod_tf
+python3 tools/mc_assets.py ~/.minecraft/versions/26.4.1/26.4.1.jar ~/source-sdk-2013/game/mod_tf
 ```
 This converts your own copy of the game into:
 - **Block atlas and models.** Every blockstate variant and multipart rule is baked into quads
@@ -148,7 +148,7 @@ It copies the mod into `Steam\steamapps\sourcemods\tf2mc` and compiles the map w
 Base 2013 Multiplayer tools. Then build the Minecraft assets straight into the installed mod:
 ```bat
 py -m pip install pillow soundfile numpy
-py tools\mc_assets.py "%APPDATA%\.minecraft\versions\26.3\26.3.jar" "C:\Program Files (x86)\Steam\steamapps\sourcemods\tf2mc"
+py tools\mc_assets.py "%APPDATA%\.minecraft\versions\26.4.1\26.4.1.jar" "C:\Program Files (x86)\Steam\steamapps\sourcemods\tf2mc"
 ```
 Restart Steam, set the launch options to `-insecure +exec tf2mc_server.cfg +map mc_world`, start the
 Minecraft server, and play from the library.
@@ -159,7 +159,7 @@ Minecraft server, and play from the library.
 2. **Java 25** (e.g. Temurin) and **Python 3.13** with `pip install pillow soundfile numpy`.
 3. **Minecraft server** (headless): get the Fabric installer `.jar` from fabricmc.net, then:
    ```bat
-   java -jar fabric-installer.jar server -mcversion 26.3 -loader 0.19.5 -downloadMinecraft -dir %USERPROFILE%\mc-tf2
+   java -jar fabric-installer.jar server -mcversion 26.4.1 -loader 0.20.1 -downloadMinecraft -dir %USERPROFILE%\mc-tf2
    echo eula=true > %USERPROFILE%\mc-tf2\eula.txt
    ```
    Copy `tf2bridge-*.jar` into `%USERPROFILE%\mc-tf2\mods\`. It comes from CI or `gradle build` in `minecraft\`.
@@ -173,7 +173,7 @@ Minecraft server, and play from the library.
      Then run `src\createallprojects.bat` and build `everything.sln` (Release) in Visual Studio 2022.
 5. **Textures, models, mob skins and sounds:**
    ```bat
-   py tools\mc_assets.py "%APPDATA%\.minecraft\versions\26.3\26.3.jar" C:\src\source-sdk-2013\game\mod_tf
+   py tools\mc_assets.py "%APPDATA%\.minecraft\versions\26.4.1\26.4.1.jar" C:\src\source-sdk-2013\game\mod_tf
    ```
 6. **Map** (once):
    ```bat
@@ -194,12 +194,21 @@ Minecraft server, and play from the library.
 
 ## Tests
 ```sh
-tests/run_tests.sh   # asset tool on a fake jar + launcher store (baked models, sounds), then 221 core
+tests/run_tests.sh   # asset tool on a fake jar + launcher store (baked models, sounds), then 241 core
                      # checks: protocol, coords + origin shifts, states/shapes, light, multi-box collision,
                      # picking, water/climbing, mesher, lighting, models, background-mesh copies
 tests/run_e2e.sh     # real Java BridgeServer + fake world <-> C++ client: states, light, streaming,
                      # collision, dig, place, explosion crater, inventory view, killing a mob
 tests/run_preview.sh # meshes a scene with the real mesher and software-renders it
+tests/run_live.sh    # a REAL Minecraft 26.4.1 dedicated server (gradlew runServer, tf2bridge loaded, fresh
+                     # world) driven by a C++ client speaking the TF2 side: 31 checks - real terrain and
+                     # block sounds, survival digging, item pickup, placing, mobs + their sounds, TF damage,
+                     # explosion crater, observer + inventory screen, chat, a zombie hurting the player,
+                     # following the player to the Nether. Needs Java 25 and network for the first run.
+tests/run_tf2_live.sh <tf2 server dir> <built sdk dir>
+                     # the full stack: a REAL TF2 dedicated server running TF2MC <-> REAL Minecraft, with a TF2
+                     # bot as the player. 23 checks: landing on blocks, zombie damage, rocket kills and craters,
+                     # placed blocks, trapdoors, water, Nether trips, late start and Minecraft restarts. Linux.
 ```
 `FakeWorldServer` (`./gradlew fakeWorld`) also stands in for Minecraft while you work on the TF2 side.
 
@@ -207,19 +216,28 @@ tests/run_preview.sh # meshes a scene with the real mesher and software-renders 
 
 ## Status — what has and hasn't been verified
 - **Verified here:**
+  - **The Minecraft side for real:** the mod loads on a Minecraft 26.4.1 Fabric server (all mixins
+    apply) and passes the 31 live checks of `run_live.sh` with no errors in the server log.
+  - **TF2 and Minecraft together, server side:** a real TF2 dedicated server with TF2MC's `server.so`
+    (built in Valve's sniper container) against real Minecraft 26.4.1: 23 checks of `run_tf2_live.sh`.
+    Its map comes from `tools/make_mc_world_bsp.py`, which writes `mc_world.bsp` without Valve's map
+    compilers. It has only been tested on a server: for playing, keep using `compile_map.bat`.
+  - The asset tool on the real 26.4.1 client jar and launcher sounds: 1307 block definitions, 7816 baked
+    models, 1623 item icons, 92 mob textures, 1964 sound events.
+  - Every mob's geometry/texture layout, by software rendering (`tools/entity_geometry/preview.py`).
   - The engine-independent C++ core (unit tests).
   - The Java networking/protocol layer, talking end to end with the C++ client (`run_e2e.sh`).
   - The asset tool (block atlas, item atlas, isometric icons) on a synthetic jar.
   - The mesher's output, by software rendering (images above).
   - The TF2 patch applies cleanly to the current `source-sdk-2013`, and the hook script is idempotent.
 - **Compiled:**
-  - **TF2 mod (Linux):** compiles and links against the current `source-sdk-2013` with the SDK's own
-    VPC/ninja build. All TF2MC sources and the patched TF2 files build for both DLLs, with no warnings
+  - **TF2 mod (Linux):** compiles and links against the current `source-sdk-2013` (checked against the
+    16 Dec 2026 commit `20709ee`) with the SDK's own VPC/ninja build and GCC 14. All TF2MC sources and the patched TF2 files build for both DLLs, with no warnings
     in TF2MC code and no unresolved TF2MC symbols.
-  - **Minecraft mod:** compiles against Minecraft 26.3 with Fabric Loom in GitHub Actions.
+  - **Minecraft mod:** compiles against Minecraft 26.4.1 with Fabric Loom (also in GitHub Actions,
+    which runs the live test too).
 - **Not yet verified:**
-  - In-game behaviour: running TF2 and Minecraft together.
-  - Mixin targets, which are only checked when the mod loads.
+  - The TF2 client against 26.4.1: rendering, HUD, sounds, and movement prediction. It needs a GPU and a Steam login.
   - The Windows build.
 - If the world looks inside-out, toggle `mc_flip_winding 1`.
 
@@ -232,11 +250,14 @@ tests/run_preview.sh # meshes a scene with the real mesher and software-renders 
   - TF2 player models are still lit by the map's fixed light environment, not by Minecraft light.
   - Torch light is white-warm, with no coloured light.
 - **Mobs:**
-  - About 40 mob types have textured Minecraft-style models (`scripts/mc_entity_geometry.txt`) with walk,
-    head and arm animation. The shapes are TF2MC's reconstruction of Minecraft's models, because
-    Minecraft defines those in code rather than asset files. The textures come from your jar.
-  - Other mobs are procedural coloured shapes. Add more models to the geometry file and re-run
-    `mc_assets.py`.
+  - Every living mob in 26.4.1 (over 100 entity ids in 67 models) has a textured Minecraft model
+    (`scripts/mc_entity_geometry.txt`) with walk, head, arm, wing and tail animation. The shapes come
+    from Minecraft's own model code: `tools/entity_geometry/generate.sh` runs each mob's
+    `createBodyLayer` from the deobfuscated jar and writes the boxes, so after a Minecraft update you
+    can regenerate them instead of rebuilding by hand. The textures come from your jar.
+  - Animations are generic: limbs swing and heads turn. Mob-specific keyframe animations (the warden's
+    roar, the armadillo rolling up, the sniffer digging) aren't reproduced. Babies use the adult model,
+    scaled to their hitbox. 26.4's separate baby models aren't used.
   - Variant textures such as cat breeds and sheep colours use the default texture.
   - Only sentries and flamethrowers have been taught about mobs; other TF2 bots don't target them.
 - **Sounds:** every sound Minecraft sends to a bridged player is played, along with block
