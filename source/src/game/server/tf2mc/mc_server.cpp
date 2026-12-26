@@ -223,6 +223,7 @@ void CMCServerSystem::HandleSpawn( CTFPlayer *p, PlayerState &st )
 
 	// Where: next to a living teammate (or anyone), else the world spawn / arrival point
 	double cx = b.SpawnX(), cz = b.SpawnZ();
+	int refY = b.SpawnY();
 	if ( mc_respawn_near_team.GetBool() )
 	{
 		CTFPlayer *pBest = NULL;
@@ -235,25 +236,31 @@ void CMCServerSystem::HandleSpawn( CTFPlayer *p, PlayerState &st )
 		if ( pBest )
 		{
 			mc::Vec3d m = c.ToMC( MC_V( pBest->GetAbsOrigin() ) );
-			cx = m.x; cz = m.z;
+			cx = m.x; cz = m.z; refY = mc::FloorI( m.y );
 		}
 	}
 	int bx = mc::FloorI( cx ) + RandomInt( (int)-spread, (int)spread );
 	int bz = mc::FloorI( cz ) + RandomInt( (int)-spread, (int)spread );
 
-	if ( !w.IsColumnLoaded( mc::FloorDiv16( bx ), mc::FloorDiv16( bz ) ) )
+	// Wait (frozen) until ALL of the terrain under the spawn has arrived: sections stream bottom-up, so
+	// a half-received column would put the top block deep underground.
+	if ( !w.IsColumnComplete( mc::FloorDiv16( bx ), mc::FloorDiv16( bz ) ) )
 	{
-		// Wait (frozen) until the terrain under the spawn arrives
 		st.spawnHold = true;
 		p->SetMoveType( MOVETYPE_NONE );
 		p->SetAbsVelocity( vec3_origin );
 		return;
 	}
-	int top = w.TopSolidY( bx, bz );
-	if ( top < w.MinY() ) top = b.SpawnY() - 1;
-	while ( top + 2 < w.MaxY() && ( w.GetDef( bx, top + 1, bz ).collides || w.GetDef( bx, top + 2, bz ).collides ) ) ++top;
+	int feetY = 0;
+	if ( !w.FindStandPos( bx, refY, bz, bx, feetY, bz ) )
+	{
+		// Nothing dry and safe nearby (open sea, void): on top of the column, floating at the surface of any water
+		feetY = w.TopSolidY( bx, bz ) + 1;
+		if ( feetY <= w.MinY() ) feetY = b.SpawnY();
+		while ( feetY + 1 < w.MaxY() && w.IsWaterAt( bx + 0.5, feetY + 0.5, bz + 0.5 ) ) ++feetY;
+	}
 
-	Vector pos = MC_V( c.ToSource( mc::Vec3d( bx + 0.5, top + 1.0, bz + 0.5 ) ) );
+	Vector pos = MC_V( c.ToSource( mc::Vec3d( bx + 0.5, (double)feetY, bz + 0.5 ) ) );
 	pos.z += 1.f;
 	QAngle ang = p->EyeAngles();
 	p->SetMoveType( MOVETYPE_WALK );

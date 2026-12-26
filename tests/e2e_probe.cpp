@@ -49,6 +49,7 @@ struct Probe
 			case S2C_SECTION: world.ApplySectionPacket( r ); break;
 			case S2C_BLOCK_SET: world.ApplyBlockSetPacket( r ); ++blockSets; break;
 			case S2C_COLUMN_UNLOAD: world.ApplyUnloadPacket( r ); break;
+			case S2C_COLUMN_DONE: world.ApplyColumnDonePacket( r ); break;
 			case S2C_ENTITY_SPAWN: { int id = r.i32(); std::string t = r.str(); if ( id == 1000 && t == "minecraft:zombie" ) zombieSeen = true; break; }
 			case S2C_ENTITY_UPDATE: { int id = r.i32(); if ( id == 1000 ) { zombiePos[0] = r.f64(); zombiePos[1] = r.f64(); zombiePos[2] = r.f64(); } break; }
 			case S2C_ENTITY_REMOVE: if ( r.i32() == 1000 ) zombieRemoved = true; break;

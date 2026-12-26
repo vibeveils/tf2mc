@@ -1,4 +1,4 @@
-# TF2MC CI: tests, the Minecraft 26.3 Fabric mod, and the TF2 (Source SDK 2013) mod for Linux + Windows.
+# TF2MC CI: tests, the Minecraft 26.4.1 Fabric mod, and the TF2 (Source SDK 2013) mod for Linux + Windows.
 # Pushing a tag like v1.0.0 also publishes a GitHub release with everything packaged.
 name: Build
 
@@ -76,7 +76,7 @@ jobs:
 
   # ---------------------------------------------------------------------------
   minecraft:
-    name: Minecraft mod (Fabric 26.3)
+    name: Minecraft mod (Fabric 26.4.1)
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4

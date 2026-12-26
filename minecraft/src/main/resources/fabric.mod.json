@@ -12,8 +12,8 @@
   },
   "mixins": ["tf2bridge.mixins.json"],
   "depends": {
-    "minecraft": "26.3.x",
-    "fabricloader": ">=0.19.5",
+    "minecraft": "~26.4.1",
+    "fabricloader": ">=0.20.1",
     "java": ">=25"
   }
 }

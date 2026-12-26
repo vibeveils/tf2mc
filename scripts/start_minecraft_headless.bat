@@ -1,5 +1,5 @@
 @echo off
-rem Starts the Minecraft 26.3 Fabric dedicated server with no GUI (tf2bridge in mods\).
+rem Starts the Minecraft 26.4.1 Fabric dedicated server with no GUI (tf2bridge in mods\).
 rem Needs Java 25+: found automatically, or set "MC_JAVA=C:\path\to\java.exe"
 setlocal
 if "%MC_DIR%"=="" set "MC_DIR=%USERPROFILE%\mc-tf2"

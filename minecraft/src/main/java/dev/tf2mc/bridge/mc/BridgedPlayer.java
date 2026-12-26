@@ -13,6 +13,7 @@ import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ClientInformation;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.server.network.ClientDebugInfo;
 import net.minecraft.server.network.CommonListenerCookie;
 import net.minecraft.tags.DamageTypeTags;
 import net.minecraft.world.InteractionHand;
@@ -75,7 +76,7 @@ public final class BridgedPlayer extends ServerPlayer {
         GameProfile profile = new GameProfile(UUIDUtil.createOfflinePlayerUUID(name), name);
         BridgedPlayer p = new BridgedPlayer(server, level, profile, sessionId, slot);
         p.snapTo(pos.x, pos.y, pos.z, 0, 0);
-        server.getPlayerList().placeNewPlayer(new FakeConnection(), p, new CommonListenerCookie(profile, 0, p.clientInformation(), false));
+        server.getPlayerList().placeNewPlayer(new FakeConnection(), p, new CommonListenerCookie(profile, 0, p.clientInformation(), false, new ClientDebugInfo()));
         p.teleportTo(level, pos.x, pos.y, pos.z, Set.of(), 0, 0, true);
         p.setHealth(p.getMaxHealth());
         p.unsetRemoved();

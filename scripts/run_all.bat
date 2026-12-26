@@ -1,6 +1,6 @@
 @echo off
 rem TF2MC one-click launcher for Windows:
-rem   1. starts the headless Minecraft 26.3 server (tf2bridge in mods\) in its own window
+rem   1. starts the headless Minecraft 26.4.1 server (tf2bridge in mods\) in its own window
 rem   2. waits until the bridge port answers
 rem   3. starts the TF2 mod on mc_world
 rem Settings (edit or set before running):

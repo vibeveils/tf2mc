@@ -5,6 +5,7 @@
 #include "mc_protocol.h"
 #include "mc_world.h"
 
+#include <algorithm>
 #include <cmath>
 #include <cstdio>
 #include <cstdlib>
@@ -94,6 +95,7 @@ static void ApplyFrame( VoxelWorld &w, const std::vector<uint8_t> &frame )
 	else if ( type == S2C_LIGHT ) CHECK( w.ApplyLightPacket( r ) );
 	else if ( type == S2C_BLOCK_SET ) CHECK( w.ApplyBlockSetPacket( r ) );
 	else if ( type == S2C_COLUMN_UNLOAD ) CHECK( w.ApplyUnloadPacket( r ) );
+	else if ( type == S2C_COLUMN_DONE ) CHECK( w.ApplyColumnDonePacket( r ) );
 }
 
 static void TestProtocol()
@@ -169,10 +171,21 @@ static void TestWorld()
 	dirty.clear(); w.TakeDirty( dirty );
 	CHECK( dirty.size() == 2 );   // own section + west neighbour (x == 0 edge); z==0 neighbour not loaded
 
+	// Column completeness (v4): sections alone leave a column partial; S2C_COLUMN_DONE completes it,
+	// and also creates all-air columns that never get a section packet.
+	CHECK( w.IsColumnLoaded( -1, 0 ) && !w.IsColumnComplete( -1, 0 ) );
+	{ Writer d( S2C_COLUMN_DONE ); d.i32( -1 ).i32( 0 ); ApplyFrame( w, d.finish() ); }
+	CHECK( w.IsColumnComplete( -1, 0 ) );
+	CHECK( !w.IsColumnLoaded( 40, 40 ) );
+	{ Writer d( S2C_COLUMN_DONE ); d.i32( 40 ).i32( 40 ); ApplyFrame( w, d.finish() ); }
+	CHECK( w.IsColumnLoaded( 40, 40 ) && w.IsColumnComplete( 40, 40 ) && w.TopSolidY( 640, 640 ) < w.MinY() );
+	w.UnloadColumn( 40, 40 );
+	{ std::vector<SectionKey> drain; w.TakeRemoved( drain ); w.TakeRemoved( drain, CH_PHYSICS ); }
+
 	Writer un( S2C_COLUMN_UNLOAD );
 	un.i32( -1 ).i32( 0 );
 	ApplyFrame( w, un.finish() );
-	CHECK( !w.IsColumnLoaded( -1, 0 ) );
+	CHECK( !w.IsColumnLoaded( -1, 0 ) && !w.IsColumnComplete( -1, 0 ) );
 	std::vector<SectionKey> removed; w.TakeRemoved( removed );
 	CHECK( removed.size() == 24 );
 	removed.clear(); w.TakeRemoved( removed, CH_PHYSICS );
@@ -568,6 +581,27 @@ static void TestModels()
 	CHECK( inTile );
 }
 
+// Player placement: the first live Nether trip landed on the bedrock roof because the cave floor under the
+// arrival point was a lava pool. The search must step sideways instead.
+static void TestStandPos()
+{
+	VoxelWorld w;
+	ApplyFrame( w, StateDefsPacket() );
+	ApplyFrame( w, FloorSectionPacket( 0, 0 ) );      // floor top at y=4, feet at y=5
+	const uint16_t stone = w.Registry().ForState( ST_STONE ), water = w.Registry().ForState( ST_WATER ), fence = w.Registry().ForState( ST_FENCE );
+	int x = 0, y = 0, z = 0;
+	CHECK( !w.FindStandPos( 8, 10, 8, x, y, z ) );    // column still streaming: not usable
+	{ Writer d( S2C_COLUMN_DONE ); d.i32( 0 ).i32( 0 ); ApplyFrame( w, d.finish() ); }
+	CHECK( w.FindStandPos( 8, 10, 8, x, y, z ) && x == 8 && y == 5 && z == 8 );
+	for ( int bx = 0; bx < 16; ++bx ) for ( int bz = 0; bz < 16; ++bz ) w.SetBlock( bx, 40, bz, stone );   // roof
+	CHECK( w.FindStandPos( 8, 10, 8, x, y, z ) && y == 5 );
+	for ( int bx = 6; bx <= 10; ++bx ) for ( int bz = 6; bz <= 10; ++bz ) w.SetBlock( bx, 4, bz, water );  // liquid pool
+	CHECK( w.FindStandPos( 8, 10, 8, x, y, z ) && y == 5 && std::max( std::abs( x - 8 ), std::abs( z - 8 ) ) == 3 );
+	w.SetBlock( 2, 5, 2, fence );
+	CHECK( w.FindStandPos( 2, 6, 2, x, y, z ) && !( x == 2 && z == 2 ) );   // not on top of a 1.5-high fence
+	CHECK( w.FindStandPos( 8, 60, 8, x, y, z ) && y == 41 );                // arriving above the roof stays there
+}
+
 int main()
 {
 	TestProtocol();
@@ -577,6 +611,7 @@ int main()
 	TestPick();
 	TestMesher();
 	TestV2();
+	TestStandPos();
 	TestModels();
 	printf( "%d passed, %d failed\n", g_pass, g_fail );
 	return g_fail ? 1 : 0;

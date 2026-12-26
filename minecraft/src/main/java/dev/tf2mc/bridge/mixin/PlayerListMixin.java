@@ -2,6 +2,7 @@ package dev.tf2mc.bridge.mixin;
 
 import dev.tf2mc.bridge.mc.BridgedPlayer;
 import dev.tf2mc.bridge.mc.BridgedPacketListener;
+import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.network.Connection;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerPlayer;
@@ -30,6 +31,12 @@ public abstract class PlayerListMixin {
     @Inject(method = "broadcastChatMessage(Lnet/minecraft/network/chat/PlayerChatMessage;Lnet/minecraft/server/level/ServerPlayer;Lnet/minecraft/network/chat/ChatType$Bound;)V", at = @At("HEAD"))
     private void tf2bridge$chat(PlayerChatMessage message, ServerPlayer player, ChatType.Bound params, CallbackInfo ci) {
         TF2Bridge.onChat("<" + player.getGameProfile().name() + "> " + message.signedContent());
+    }
+
+    /** /say, /me and other command-sourced chat. */
+    @Inject(method = "broadcastChatMessage(Lnet/minecraft/network/chat/PlayerChatMessage;Lnet/minecraft/commands/CommandSourceStack;Lnet/minecraft/network/chat/ChatType$Bound;)V", at = @At("HEAD"))
+    private void tf2bridge$commandChat(PlayerChatMessage message, CommandSourceStack source, ChatType.Bound params, CallbackInfo ci) {
+        TF2Bridge.onChat("[" + source.getTextName() + "] " + message.signedContent());
     }
 
     @Inject(method = "broadcastSystemMessage(Lnet/minecraft/network/chat/Component;Z)V", at = @At("HEAD"))

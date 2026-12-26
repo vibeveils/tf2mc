@@ -1,0 +1,51 @@
+# <entity ids, comma separated> <model class under net.minecraft.client.model.[#factory] | @MODEL_LAYERS_FIELD> <texture> [id=skin texture ...]
+# Run tools/entity_geometry/generate.sh after a Minecraft update and merge the output into
+# game/mod_tf/scripts/mc_entity_geometry.txt (keep hand-tuned anim tags; drop parts the game hides by default:
+# chests, egg_belly, tongue).
+allay animal.allay.AllayModel entity/allay/allay
+armadillo animal.armadillo.AdultArmadilloModel entity/armadillo/armadillo
+armor_stand object.armorstand.ArmorStandModel entity/armorstand/armorstand
+axolotl animal.axolotl.AdultAxolotlModel entity/axolotl/axolotl_lucy
+bat ambient.BatModel entity/bat/bat
+bee animal.bee.AdultBeeModel entity/bee/bee
+breeze monster.breeze.BreezeModel entity/breeze/breeze
+camel,camel_husk animal.camel.AdultCamelModel entity/camel/camel camel_husk=entity/camel/camel_husk
+cod animal.fish.CodModel entity/fish/cod
+copper_golem animal.golem.CopperGolemModel entity/copper_golem/copper_golem
+creaking monster.creaking.CreakingModel entity/creaking/creaking
+dolphin animal.dolphin.DolphinModel entity/dolphin/dolphin
+donkey,mule animal.equine.DonkeyModel entity/horse/donkey mule=entity/horse/mule
+horse,skeleton_horse,zombie_horse animal.equine.AbstractEquineModel#createBodyMesh entity/horse/horse_brown skeleton_horse=entity/horse/horse_skeleton zombie_horse=entity/horse/horse_zombie
+guardian,elder_guardian monster.guardian.GuardianModel entity/guardian/guardian elder_guardian=entity/guardian/guardian_elder
+ender_dragon monster.dragon.EnderDragonModel entity/enderdragon/dragon
+endermite monster.endermite.EndermiteModel entity/endermite/endermite
+fox animal.fox.AdultFoxModel entity/fox/fox
+frog animal.frog.FrogModel entity/frog/frog_temperate
+goat animal.goat.GoatModel entity/goat/goat
+hoglin,zoglin monster.hoglin.HoglinModel entity/hoglin/hoglin zoglin=entity/hoglin/zoglin
+llama,trader_llama animal.llama.LlamaModel entity/llama/llama_creamy
+nautilus,zombie_nautilus animal.nautilus.NautilusModel entity/nautilus/nautilus zombie_nautilus=entity/nautilus/zombie_nautilus
+panda animal.panda.PandaModel entity/panda/panda
+parrot animal.parrot.ParrotModel entity/parrot/parrot_red_blue
+phantom monster.phantom.PhantomModel entity/phantom/phantom
+polar_bear animal.polarbear.PolarBearModel entity/bear/polarbear
+pufferfish animal.fish.PufferfishSmallModel entity/fish/pufferfish
+rabbit animal.rabbit.AdultRabbitModel entity/rabbit/rabbit_brown
+ravager monster.ravager.RavagerModel entity/illager/ravager
+salmon animal.fish.SalmonModel entity/fish/salmon
+shulker monster.shulker.ShulkerModel entity/shulker/shulker
+silverfish monster.silverfish.SilverfishModel entity/silverfish/silverfish
+sniffer animal.sniffer.SnifferModel entity/sniffer/sniffer
+strider monster.strider.AdultStriderModel entity/strider/strider
+sulfur_cube monster.slime.SulfurCubeModel#createOuterBodyLayer entity/sulfur_cube/sulfur_cube_outer
+tadpole animal.frog.TadpoleModel entity/tadpole/tadpole
+tropical_fish animal.fish.TropicalFishSmallModel entity/fish/tropical_a
+turtle animal.turtle.AdultTurtleModel entity/turtle/turtle
+vex monster.vex.VexModel entity/illager/vex
+warden monster.warden.WardenModel entity/warden/warden
+wither monster.wither.WitherBossModel entity/wither/wither
+pig animal.pig.PigModel entity/pig/pig_temperate
+cow,mooshroom animal.cow.CowModel entity/cow/cow_temperate mooshroom=entity/cow/mooshroom_red
+magma_cube monster.slime.MagmaCubeModel entity/slime/magmacube
+frostbite @FROSTBITE entity/zombie/frostbite
+parched @PARCHED entity/skeleton/parched

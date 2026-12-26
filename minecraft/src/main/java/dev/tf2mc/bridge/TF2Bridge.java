@@ -36,6 +36,9 @@ public final class TF2Bridge implements ModInitializer {
         controller.tick();
     }
 
+    /** True once the mod is initialised: the bridge runs (or is about to) on this server. */
+    public static boolean isRunning() { return config != null; }
+
     public static void onServerStopping(MinecraftServer server) {
         if (controller != null) {
             controller.shutdown();

@@ -29,22 +29,22 @@ build = os.path.join(HERE, "build")
 out = os.path.join(build, "assets")
 os.makedirs(out, exist_ok=True)
 
-# A fake launcher layout: .minecraft/versions/26.3/26.3.jar + asset index + hashed objects
+# A fake launcher layout: .minecraft/versions/26.4.1/26.4.1.jar + asset index + hashed objects
 import hashlib
 import json
 import shutil
 mc = os.path.join(build, "dotminecraft")
 shutil.rmtree(mc, ignore_errors=True)
-vdir = os.path.join(mc, "versions", "26.3")
+vdir = os.path.join(mc, "versions", "26.4.1")
 os.makedirs(vdir)
-jar = os.path.join(vdir, "26.3.jar")
+jar = os.path.join(vdir, "26.4.1.jar")
 fake_jar.build(jar, extra={
     "assets/minecraft/textures/entity/zombie/zombie.png": fake_jar.png((90, 160, 80, 255), (64, 64)),
     "assets/minecraft/textures/entity/sheep/sheep.png": fake_jar.png((220, 200, 180, 255), (64, 32)),
     "assets/minecraft/textures/entity/sheep/sheep_wool.png": fake_jar.png((240, 240, 240, 255), (64, 32)),
-    "assets/minecraft/textures/entity/cow/cow.png": fake_jar.png((70, 50, 35, 255), (128, 64)),   # old name, HD
+    "assets/minecraft/textures/entity/snowman.png": fake_jar.png((70, 50, 35, 255), (128, 128)),   # old name, HD
 })
-json.dump({"assetIndex": {"id": "30"}}, open(os.path.join(vdir, "26.3.json"), "w"))
+json.dump({"assetIndex": {"id": "36"}}, open(os.path.join(vdir, "26.4.1.json"), "w"))
 objects = {}
 
 
@@ -162,7 +162,7 @@ if sto:
 et = open(os.path.join(out, "scripts", "mc_entity_textures.txt")).read().splitlines()
 rects = {l.split()[1]: tuple(map(int, l.split()[2:6])) for l in et if l.startswith("t ")}
 check("entity/zombie/zombie" in rects and rects["entity/zombie/zombie"][2:] == (64, 64), "zombie texture packed")
-check("entity/cow/temperate_cow|entity/cow/cow" in rects and rects["entity/cow/temperate_cow|entity/cow/cow"][2:] == (128, 64), "cow found under its old name")
+check("entity/snow_golem/snow_golem|entity/snow_golem|entity/snowman" in rects and rects["entity/snow_golem/snow_golem|entity/snow_golem|entity/snowman"][2:] == (128, 128), "snow golem found under its old name (fallback paths)")
 check("entity/sheep/sheep_wool|entity/sheep/sheep_fur" in rects, "sheep wool layer packed")
 rs = list(rects.values())
 check(all(not (a[0] < b[0] + b[2] and b[0] < a[0] + a[2] and a[1] < b[1] + b[3] and b[1] < a[1] + a[3]) for i, a in enumerate(rs) for b in rs[i + 1:]), "no overlapping rectangles")

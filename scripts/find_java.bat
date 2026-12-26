@@ -1,6 +1,6 @@
 @echo off
 rem Sets JAVA_EXE to a Java 25+ java.exe. Order: %MC_JAVA%, %JAVA_HOME%, common JDK install folders, PATH.
-rem Minecraft 26.3 needs Java 25; an older Java on PATH (e.g. Java 8) fails with "class file version 69.0".
+rem Minecraft 26.4.1 needs Java 25; an older Java on PATH (e.g. Java 8) fails with "class file version 69.0".
 set "JAVA_EXE="
 for %%J in ("%MC_JAVA%" "%JAVA_HOME%\bin\java.exe") do if not defined JAVA_EXE if exist "%%~J" call :check "%%~J"
 for /d %%D in ("%ProgramFiles%\Eclipse Adoptium\jdk-2*" "%ProgramFiles%\Eclipse Adoptium\jre-2*" "%ProgramFiles%\Microsoft\jdk-2*" "%ProgramFiles%\Java\jdk-2*" "%ProgramFiles%\Zulu\zulu-2*" "%ProgramFiles%\Amazon Corretto\jdk2*" "%ProgramFiles%\BellSoft\LibericaJDK-2*") do if not defined JAVA_EXE if exist "%%~D\bin\java.exe" call :check "%%~D\bin\java.exe"

@@ -526,6 +526,12 @@ namespace mc
 		return m_columns.find( ColKey( cx, cz ) ) != m_columns.end();
 	}
 
+	bool VoxelWorld::IsColumnComplete( int cx, int cz ) const
+	{
+		auto it = m_columns.find( ColKey( cx, cz ) );
+		return it != m_columns.end() && it->second.complete;
+	}
+
 	void VoxelWorld::CopyNeighborhood( const VoxelWorld &src, int cx, int sy, int cz, const BlockRegistry *reg )
 	{
 		m_columns.clear();
@@ -539,6 +545,7 @@ namespace mc
 				if ( it == src.m_columns.end() ) continue;
 				Column &col = m_columns[ ColKey( cx + dx, cz + dz ) ];
 				col.sections.resize( it->second.sections.size() );
+				col.complete = it->second.complete;
 				for ( int dy = -1; dy <= 1; ++dy )
 				{
 					int i = sy + dy - m_minSection;
@@ -601,6 +608,45 @@ namespace mc
 	{
 		const BlockDef &d = GetDef( FloorI( x ), FloorI( y ), FloorI( z ) );
 		return d.shape == SHAPE_LIQUID && d.lava;
+	}
+
+	static bool IsHurtfulBlock( const BlockDef &d )
+	{
+		static const char *const names[] = { "minecraft:fire", "minecraft:soul_fire", "minecraft:magma_block", "minecraft:campfire",
+											 "minecraft:soul_campfire", "minecraft:cactus", "minecraft:sweet_berry_bush",
+											 "minecraft:wither_rose", "minecraft:powder_snow", "minecraft:cobweb" };
+		for ( const char *n : names ) if ( d.name == n ) return true;
+		return d.shape == SHAPE_LIQUID || d.waterlogged;
+	}
+
+	bool VoxelWorld::FindStandPos( int x, int y, int z, int &outX, int &outFeetY, int &outZ, int radius, int vertical ) const
+	{
+		int best = 0x7fffffff;
+		for ( int ring = 0; ring <= radius && ring * 2 < best; ++ring )   // sideways steps cost double
+			for ( int dx = -ring; dx <= ring; ++dx )
+				for ( int dz = -ring; dz <= ring; ++dz )
+				{
+					if ( std::max( std::abs( dx ), std::abs( dz ) ) != ring ) continue;
+					const int bx = x + dx, bz = z + dz;
+					if ( !IsColumnComplete( FloorDiv16( bx ), FloorDiv16( bz ) ) ) continue;
+					for ( int d = 0; d <= vertical && ring * 2 + d < best; ++d )
+						for ( int s = -1; s <= ( d ? 1 : -1 ); s += 2 )
+						{
+							const int fy = y + s * d;
+							if ( fy - 1 < MinY() || fy + 1 >= MaxY() ) continue;
+							const BlockDef &floor = GetDef( bx, fy - 1, bz );
+							if ( !floor.collides || IsHurtfulBlock( floor ) ) continue;
+							bool tall = false;   // fences and walls reach into the block above
+							for ( const auto &cb : floor.coll ) if ( cb.mx[1] > 1.001f ) tall = true;
+							if ( tall ) continue;
+							const BlockDef &feet = GetDef( bx, fy, bz ), &head = GetDef( bx, fy + 1, bz );
+							if ( feet.collides || head.collides || IsHurtfulBlock( feet ) || IsHurtfulBlock( head ) ) continue;
+							if ( ring * 2 + d >= best ) continue;
+							best = ring * 2 + d;
+							outX = bx; outFeetY = fy; outZ = bz;
+						}
+				}
+		return best != 0x7fffffff;
 	}
 
 	void VoxelWorld::MarkDirty( int cx, int sy, int cz, bool force, unsigned channels )
@@ -794,6 +840,16 @@ namespace mc
 		if ( outPos ) *outPos = BlockPos( x, y, z );
 		if ( outOld ) *outOld = old;
 		if ( outNew ) *outNew = id;
+		return true;
+	}
+
+	bool VoxelWorld::ApplyColumnDonePacket( Reader &r )
+	{
+		int cx = r.i32(), cz = r.i32();
+		if ( !r.ok() ) return false;
+		Column &col = m_columns[ ColKey( cx, cz ) ];   // creates all-air columns, which have no section packets
+		if ( col.sections.empty() ) col.sections.resize( m_sectionCount );
+		col.complete = true;
 		return true;
 	}
 

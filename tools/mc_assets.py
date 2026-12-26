@@ -4,7 +4,7 @@ Build the TF2MC block atlas and block definitions from YOUR OWN Minecraft client
 
 Mojang's textures are not redistributed with TF2MC; this script converts the copy you own:
 
-    python3 tools/mc_assets.py ~/.minecraft/versions/26.3/26.3.jar  <path-to>/game/mod_tf  [--assets DIR] [--no-sounds]
+    python3 tools/mc_assets.py ~/.minecraft/versions/26.4.1/26.4.1.jar  <path-to>/game/mod_tf  [--assets DIR] [--no-sounds]
 
 Outputs (inside the mod folder):
     materials/mc/atlas.vtf      block texture atlas, point sampled, no mips (VTF 7.2 written directly)

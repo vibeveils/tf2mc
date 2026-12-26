@@ -46,7 +46,7 @@ public final class SoundForwarder {
         return key != null ? key.toString() : "";
     }
 
-    private static String soundId(Holder<SoundEvent> h) {
+    public static String soundId(Holder<SoundEvent> h) {
         if (h == null) return "";
         var key = h.unwrapKey();
         if (key.isPresent()) return key.get().identifier().toString();

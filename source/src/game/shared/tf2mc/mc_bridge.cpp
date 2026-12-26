@@ -288,6 +288,7 @@ void CMCBridge::Pump( std::vector<mc::Packet> &other )
 			break;
 		}
 		case mc::S2C_COLUMN_UNLOAD: m_world.ApplyUnloadPacket( r ); break;
+		case mc::S2C_COLUMN_DONE: m_world.ApplyColumnDonePacket( r ); break;
 		case mc::S2C_SOUND:
 		{
 #ifdef CLIENT_DLL
@@ -577,8 +578,10 @@ void MC_DebugProbe( CBaseEntity *pPlayer, const char *tag )
 	int bx = mc::FloorI( m.x ), bz = mc::FloorI( m.z );
 	bool loaded = b.World().IsColumnLoaded( mc::FloorDiv16( bx ), mc::FloorDiv16( bz ) );
 	int top = loaded ? b.World().TopSolidY( bx, bz ) : -9999;
-	Msg( "TF2MC[%s]: player %d at source (%.0f %.0f %.0f) = mc (%.1f %.1f %.1f)  column %s  top solid y %d  vel z %.0f\n",
-		 tag, pPlayer->entindex(), pos.x, pos.y, pos.z, m.x, m.y, m.z, loaded ? "loaded" : "NOT LOADED", top, pPlayer->GetAbsVelocity().z );
+	bool complete = b.World().IsColumnComplete( mc::FloorDiv16( bx ), mc::FloorDiv16( bz ) );
+	Msg( "TF2MC[%s]: player %d at source (%.0f %.0f %.0f) = mc (%.1f %.1f %.1f)  column %s  top solid y %d  vel z %.0f  health %d%s\n",
+		 tag, pPlayer->entindex(), pos.x, pos.y, pos.z, m.x, m.y, m.z, complete ? "complete" : ( loaded ? "PARTIAL" : "NOT LOADED" ), top,
+		 pPlayer->GetAbsVelocity().z, pPlayer->GetHealth(), pPlayer->IsAlive() ? "" : " (dead)" );
 
 	CBaseEntity *w = CMCWorld::Get();
 	if ( !w ) { Msg( "TF2MC[%s]: no mc_world entity\n", tag ); return; }

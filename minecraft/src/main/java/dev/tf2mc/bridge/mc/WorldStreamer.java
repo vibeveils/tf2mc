@@ -195,5 +195,6 @@ public final class WorldStreamer {
             ensureStates(level, index.keySet());
             session.send(Packets.section(cx, sy, cz, palette, n, idx, l[0], l[1]));
         }
+        session.send(Packets.columnDone(cx, cz));
     }
 }

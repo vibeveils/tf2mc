@@ -13,7 +13,8 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 public abstract class ServerLevelMixin {
     @Inject(method = "sendBlockUpdated", at = @At("HEAD"))
     private void tf2bridge$blockUpdated(BlockPos pos, BlockState oldState, BlockState newState, int flags, CallbackInfo ci) {
-        if (oldState.getBlock() != newState.getBlock())
+        // Compare states, not blocks: an opened door or a grown crop is the same block in another state.
+        if (oldState != newState)
             TF2Bridge.onBlockChanged((ServerLevel) (Object) this, pos, newState);
     }
 }

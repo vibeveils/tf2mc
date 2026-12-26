@@ -234,6 +234,8 @@ namespace mc
 		// reads - and look blocks up in `reg` (an immutable registry snapshot) instead of our own.
 		void CopyNeighborhood( const VoxelWorld &src, int cx, int sy, int cz, const BlockRegistry *reg );
 		bool IsColumnLoaded( int cx, int cz ) const;
+		// Every section has arrived (S2C_COLUMN_DONE). A loaded column can still be partial while it streams in.
+		bool IsColumnComplete( int cx, int cz ) const;
 		bool IsLoadedAt( double x, double z ) const { return IsColumnLoaded( FloorDiv16( FloorI( x ) ), FloorDiv16( FloorI( z ) ) ); }
 		const Section *GetSection( int cx, int sy, int cz ) const;
 
@@ -242,6 +244,11 @@ namespace mc
 		int BlockLight( int x, int y, int z ) const;
 		bool IsWaterAt( double x, double y, double z ) const;   // MC space point, incl. waterlogged blocks
 		bool IsLavaAt( double x, double y, double z ) const;
+
+		// Safe place to put a player near (x, y, z): solid floor, two free blocks, no lava/fire/water. Looks
+		// sideways as well as up and down (nearest first), so a lava pool under the arrival point doesn't
+		// send anyone to the Nether roof. Only complete columns are considered. outFeetY = feet position.
+		bool FindStandPos( int x, int y, int z, int &outX, int &outFeetY, int &outZ, int radius = 12, int vertical = 64 ) const;
 
 		void SetBlock( int x, int y, int z, uint16_t id );
 		void SetSection( int cx, int sy, int cz, const std::vector<uint16_t> &palette, const uint16_t *indices );
@@ -254,6 +261,7 @@ namespace mc
 		bool ApplyBlockSetPacket( Reader &r, BlockPos *outPos = nullptr, uint16_t *outOld = nullptr, uint16_t *outNew = nullptr );
 		bool ApplyLightPacket( Reader &r );
 		bool ApplyUnloadPacket( Reader &r );
+		bool ApplyColumnDonePacket( Reader &r );
 
 		void TakeDirty( std::vector<SectionKey> &out, int channel = CH_RENDER );
 		void TakeRemoved( std::vector<SectionKey> &out, int channel = CH_RENDER );
@@ -263,7 +271,7 @@ namespace mc
 		int TopSolidY( int x, int z ) const;
 
 	private:
-		struct Column { std::vector<std::unique_ptr<Section>> sections; };
+		struct Column { std::vector<std::unique_ptr<Section>> sections; bool complete = false; };
 		static int64_t ColKey( int cx, int cz ) { return ( (int64_t)cx << 32 ) ^ (int64_t)(uint32_t)cz; }
 		void MarkDirty( int cx, int sy, int cz, bool force = false, unsigned channels = 3 );
 		void MarkRemoved( const SectionKey &k );

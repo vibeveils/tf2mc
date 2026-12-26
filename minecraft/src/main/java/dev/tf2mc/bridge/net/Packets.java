@@ -4,7 +4,7 @@ package dev.tf2mc.bridge.net;
 public final class Packets {
     private Packets() {}
 
-    public static final int PROTOCOL_VERSION = 3;   // v3: block sound types in STATE_DEFS, S2C_SOUND
+    public static final int PROTOCOL_VERSION = 4;   // v3: block sound types in STATE_DEFS, S2C_SOUND; v4: S2C_COLUMN_DONE
 
     // Minecraft -> Source
     public static final int S2C_HELLO_ACK = 0x01;
@@ -25,6 +25,7 @@ public final class Packets {
     public static final int S2C_CONTAINER = 0x10;
     public static final int S2C_CONTAINER_CLOSE = 0x11;
     public static final int S2C_SOUND = 0x12;
+    public static final int S2C_COLUMN_DONE = 0x13;
 
     // Source -> Minecraft
     public static final int C2S_HELLO = 0x40;
@@ -58,6 +59,11 @@ public final class Packets {
     public static final int ENT_LIVING = 1, ENT_HOSTILE = 2, ENT_PLAYER = 4, ENT_ITEM = 8, ENT_PROJECTILE = 16;
 
     /** Also re-sent on dimension change ("world reset"); spawn = arrival position, epoch increments. */
+    /** All sections of a column have been sent (the receiver can trust its top block / emptiness now). */
+    public static byte[] columnDone(int cx, int cz) {
+        return Buf.frame(S2C_COLUMN_DONE).i32(cx).i32(cz).finish();
+    }
+
     public static byte[] helloAck(int minSectionY, int sectionCount, int spawnX, int spawnY, int spawnZ, String levelName,
                                   String dimension, int epoch, boolean hasSkyLight) {
         return Buf.frame(S2C_HELLO_ACK).u16(PROTOCOL_VERSION).i32(minSectionY).i32(sectionCount)

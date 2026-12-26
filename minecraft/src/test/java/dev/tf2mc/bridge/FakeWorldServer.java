@@ -80,6 +80,7 @@ public final class FakeWorldServer {
             for (int k = 0; k < 2048; k++) sky[k] = (byte) (sy * 16 + ((k * 2) >> 8) > 63 ? 0xFF : 0x00);
             if (any) s.send(Packets.section(cx, sy, cz, palette, index.size(), idx, sky, null));
         }
+        s.send(Packets.columnDone(cx, cz));
     }
 
     void broadcast(BridgeServer srv, byte[] f) { srv.broadcast(f, -1); }
