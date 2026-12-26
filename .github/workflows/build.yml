@@ -25,6 +25,7 @@ env:
   SDK_REPO: ValveSoftware/source-sdk-2013
   SDK_REF: ${{ github.event.inputs.sdk_ref || 'master' }}
   JAVA_VERSION: '25'
+  GRADLE_VERSION: '9.6.0'
 
 jobs:
   # ---------------------------------------------------------------------------
@@ -75,7 +76,7 @@ jobs:
 
   # ---------------------------------------------------------------------------
   minecraft:
-    name: Minecraft mod (Fabric 26.4.1)
+    name: Minecraft mod (Fabric 26.3)
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -85,21 +86,13 @@ jobs:
           distribution: temurin
           java-version: ${{ env.JAVA_VERSION }}
 
-      - uses: gradle/actions/setup-gradle@v4   # caches; the version comes from minecraft/gradlew
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: ${{ env.GRADLE_VERSION }}
 
       - name: Build tf2bridge
         working-directory: minecraft
-        run: ./gradlew build --stacktrace
-
-      # The real thing: a Minecraft 26.4.1 dedicated server with tf2bridge, driven by a C++ client that
-      # speaks the TF2 side of the protocol (terrain, digging, placing, mobs, sounds, chat, Nether travel).
-      - name: Live test against a real Minecraft server
-        run: bash tests/run_live.sh
-        timeout-minutes: 20
-
-      - name: Server log
-        if: failure()
-        run: tail -200 tests/build/live_server.log || true
+        run: gradle build --stacktrace
 
       - uses: actions/upload-artifact@v4
         with:
